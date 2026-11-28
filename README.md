@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/YashKumarVerma/gcal/releases/latest"><img src="https://img.shields.io/github/v/release/YashKumarVerma/gcal?color=1f6feb&label=release" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
-  <img src="https://img.shields.io/badge/deps-stdlib%20only-success" alt="Standard library only">
+  <img src="https://img.shields.io/badge/menu%20bar-gcal%20bar-1f6feb" alt="Menu bar: gcal bar">
 </p>
 
 <br>
@@ -101,6 +101,16 @@ Find the address in **Google Calendar → Settings → your calendar → Integra
 
 <br>
 
+## Menu bar
+
+```sh
+gcal bar
+```
+
+Puts your next meeting in the macOS menu bar (`▸ Incident retro · in 2m`, or `● Standup · 12m left` while one is on) and gives the terminal back. The menu lists today's meetings, and clicking one opens its call link. **Start at login** keeps it there after a restart, and **Quit gcal** removes it. It reads the same cache as the terminal view and re-downloads on the same `CAL_TTL`.
+
+<br>
+
 ## Keys
 
 | | Day view | Month view |
@@ -156,7 +166,8 @@ Google rebuilds the feed on every request (about 4 seconds for a busy calendar),
 - **Recurrence.** Repeating meetings arrive once with their rule. gcal expands `DAILY`, `WEEKLY`, `MONTHLY` and `YEARLY` rules with `INTERVAL`, `BYDAY` (including `-1FR`), `BYMONTHDAY`, `UNTIL` and `COUNT`. It honours removed (`EXDATE`) and moved (`RECURRENCE-ID`) instances.
 - **Filter.** Cancelled meetings and ones you declined are hidden.
 - **Call links.** gcal uses the Meet link from the event's conference data. Failing that, it takes the first Meet, Zoom or Teams URL in the location or description.
-- **Terminal.** Raw mode via `stty` and the alternate screen. Go standard library only.
+- **Terminal.** Raw mode via `stty` and the alternate screen.
+- **Menu bar.** `gcal bar` uses [fyne.io/systray](https://github.com/fyne-io/systray), the only dependency, on macOS only. It re-launches itself detached; a lock file keeps it to one instance.
 
 </details>
 

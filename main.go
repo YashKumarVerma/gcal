@@ -330,12 +330,25 @@ func loadEnv() (src map[string]string) {
 func main() {
 	src := loadEnv()
 	spec := os.Getenv("PRIVATE_CAL_LINK")
-	if len(os.Args) > 1 && os.Args[1] == "add" {
+	var args []string
+	fg := false
+	for _, a := range os.Args[1:] {
+		if a == "--fg" {
+			fg = true
+		} else {
+			args = append(args, a)
+		}
+	}
+	cmd := ""
+	if len(args) > 0 && (args[0] == "add" || args[0] == "bar") {
+		cmd, args = args[0], args[1:]
+	}
+	if cmd == "add" {
 		addCalendar(spec, src["PRIVATE_CAL_LINK"])
 		return
 	}
-	if len(os.Args) > 1 {
-		spec = strings.Join(os.Args[1:], ",")
+	if len(args) > 0 {
+		spec = strings.Join(args, ",")
 	}
 	if spec == "" {
 		spec = setup()
@@ -403,6 +416,10 @@ func main() {
 	var evs []event
 	if cached {
 		evs = merge()
+	}
+	if cmd == "bar" {
+		runBar(evs, fresh, refresh, ttl, fg)
+		return
 	}
 	if restore, ok := rawMode(); ok {
 		interactive(evs, fresh, refresh, restore)

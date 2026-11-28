@@ -196,3 +196,30 @@ func TestSelectAndOpen(t *testing.T) {
 		t.Fatal("changing day should reset selection")
 	}
 }
+
+func TestBarTitle(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 3, h, m, 0, 0, time.Local) }
+	items := []item{
+		{title: "Release freeze", allDay: true},
+		{start: at(9, 0), end: at(9, 15), title: "Daily standup"},
+		{start: at(14, 0), end: at(14, 30), title: "Incident retro", link: "https://meet.google.com/x"},
+		{start: at(15, 0), end: at(15, 30), title: "A very long meeting title that needs cutting"},
+	}
+	for _, c := range []struct {
+		now  time.Time
+		want string
+	}{
+		{at(13, 58), "▸ Incident retro · in 2m"},
+		{at(14, 10), "● Incident retro · 20m left"},
+		{at(14, 40), "▸ A very long meeting tit… · in 20m"},
+		{at(16, 0), "▸ no more meetings"},
+	} {
+		if got := barTitle(items, c.now); got != c.want {
+			t.Errorf("at %s: got %q want %q", c.now.Format("15:04"), got, c.want)
+		}
+	}
+	rows := barRows(items, at(13, 58))
+	if !rows[1].done || rows[2].label != "→ 14:00–14:30  Incident retro  (in 2m)" || rows[2].link == "" {
+		t.Fatalf("rows: %+v", rows)
+	}
+}
