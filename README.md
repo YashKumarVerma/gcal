@@ -1,125 +1,172 @@
-# gcal
+<h1 align="center">gcal</h1>
 
-Your Google Calendar in the terminal: today's meetings at a glance, any day or month a keypress away, and Enter to join the call. Built on each calendar's private iCal link, so no OAuth, no Google Cloud project, no admin approval.
+<p align="center">
+  <b>Your Google Calendar in the terminal.</b><br>
+  Today at a glance, any day a keypress away, <kbd>enter</kbd> to join the call.
+</p>
 
-![gcal day view: two calendars, done meetings grey, current green, next yellow, red now line](docs/screenshot.svg)
+<p align="center">
+  <a href="https://github.com/YashKumarVerma/gcal/releases/latest"><img src="https://img.shields.io/github/v/release/YashKumarVerma/gcal?color=1f6feb&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="macOS">
+  <img src="https://img.shields.io/badge/deps-stdlib%20only-success" alt="Standard library only">
+</p>
 
-## Features
+<br>
 
-- [**Today at a glance**](#day-view): done meetings greyed out, the current one with time left, the next one with time until it starts, and a red line at now.
-- [**Join calls with Enter**](#join-a-call): Google Meet, Zoom and Teams links.
-- [**Move between days**](#move-between-days) with `←` `→`.
-- [**Month view**](#month-view) with busy days coloured, to jump to any date.
-- [**Multiple calendars**](#multiple-calendars): work and personal side by side, colour-coded, with shared meetings shown once.
-- [**Guided setup**](#setup): the first run asks for the link and saves it.
-- [**Fast**](#status-bars-and-scripts): opens instantly from cache and refreshes in the background. Safe to call from a status bar.
-- Handles recurring meetings, moved and cancelled instances, time zones, and hides meetings you declined.
+<p align="center">
+  <img src="docs/screenshot.svg" width="760" alt="gcal day view: done meetings grey, current meeting green, red now line, next meeting yellow">
+</p>
 
-## Install
+<p align="center">
+  <sub>Grey is done · green <code>●</code> is on now · the red line is the current time · yellow <code>→</code> is next</sub>
+</p>
 
-```
+<br>
+
+## Why
+
+Checking what's next shouldn't need a browser tab. Most calendar CLIs need a Google login, and Workspace admins often block those. gcal reads your calendar's **private iCal link** instead, so there's no OAuth, no Cloud project and no admin approval.
+
+<br>
+
+## Get started
+
+```sh
 brew install YashKumarVerma/tap/gcal
+gcal
 ```
 
-or `go install github.com/YashKumarVerma/gcal@latest`.
+The first run asks for your calendar's secret iCal address and saves it to `~/.config/gcal/.env`, readable only by you.
 
-## Setup
+<br>
 
-Run `gcal`. The first run asks for your calendar's private iCal link and saves it to `~/.config/gcal/.env`, readable only by you.
+<p align="center">
+  <img src="docs/setup.svg" width="760" alt="First run: gcal asks for the secret iCal address and saves it">
+</p>
 
-![First run: gcal asks for the secret iCal address and saves it](docs/setup.svg)
+<br>
 
-Find the link in Google Calendar → Settings → your calendar → Integrate calendar → **Secret address in iCal format**.
+Find the address in **Google Calendar → Settings → your calendar → Integrate calendar → Secret address in iCal format**.
 
-Each link is a secret: anyone holding it can read that calendar. Reset it on the same settings page if it leaks.
+> [!IMPORTANT]
+> Anyone with that link can read the calendar. Treat it like a password, and reset it on the same settings page if it leaks.
 
-## Multiple calendars
+<br>
 
-`gcal add` asks for another link and a name.
+## Join a call
 
-![gcal add: paste a second link and name it personal](docs/add.svg)
+<kbd>↑</kbd> <kbd>↓</kbd> pick a meeting (it starts on the one happening now). <kbd>enter</kbd> opens its Google Meet, Zoom or Teams link.
 
-Each calendar gets a coloured bar in the day view, with a legend next to the date. A meeting that's on two of your calendars (say, invited on both) shows once.
+<br>
 
-## Day view
+<p align="center">
+  <img src="docs/join.svg" width="760" alt="Enter on the current meeting opens its Google Meet link">
+</p>
 
-`gcal` opens on today:
+<br>
 
-| Looks like | Means |
-|---|---|
-| grey | already over |
-| green `●` | happening now, with time left |
-| red `── now ──` | the current time |
-| yellow `→` | next meeting, with time until it starts |
-| cyan time | later today |
-| purple `all day` | all-day event |
-| blue badge | you're looking at today |
+## Browse days
 
-### Join a call
+<kbd>←</kbd> <kbd>→</kbd> step through days, and <kbd>t</kbd> jumps back to today.
 
-`↑` `↓` select a meeting (it starts on the current or next one). `enter` opens its call link in the browser. The footer says `enter join` when the selected meeting has a link and `no link` when it doesn't.
+<br>
 
-![Enter on the current meeting opens its Google Meet link](docs/join.svg)
+<p align="center">
+  <img src="docs/tomorrow.svg" width="760" alt="Tomorrow's meetings">
+</p>
 
-gcal uses the Google Meet link from the event's conference data. Failing that, it takes the first Meet, Zoom or Teams link in the location or description.
-
-### Move between days
-
-`→` and `←` step through days. The header says how far you are from today, and `t` jumps back.
-
-![Next day: tomorrow's meetings](docs/tomorrow.svg)
+<br>
 
 ## Month view
 
-`m` opens the month. Days are coloured by how busy they are, and the selected day's meetings are previewed below the grid. Use the arrows to move by day and week, `[` `]` to change month, and `enter` to open the day.
+<kbd>m</kbd> opens the month. Busy days stand out: yellow for 4–6 meetings, red for 7+. Move with the arrows, <kbd>[</kbd> <kbd>]</kbd> change month, and <kbd>enter</kbd> opens the day.
 
-![Month view: busy days in yellow and red, selected day previewed below](docs/month.svg)
+<br>
 
-| Colour | Meetings |
-|---|---|
-| grey | none, or in the past |
-| normal | 1–3 |
-| yellow | 4–6 |
-| red | 7+ |
-| green, underlined | today |
+<p align="center">
+  <img src="docs/month.svg" width="760" alt="Month view with busy days coloured and the selected day previewed">
+</p>
+
+<br>
+
+## Multiple calendars
+
+`gcal add` adds another calendar under a name. Each one gets its own colour, and a meeting that's on two of your calendars shows once.
+
+<br>
+
+<p align="center">
+  <img src="docs/add.svg" width="760" alt="gcal add: paste a second link and name it">
+</p>
+
+<br>
 
 ## Keys
 
-| View | Keys |
-|---|---|
-| Day | `↑` `↓` select · `enter` join call · `←` `→` previous/next day · `t` today · `m` month · `q` quit |
-| Month | arrows move by day/week · `[` `]` previous/next month · `enter` open day · `t` today · `esc` back · `q` quit |
+| | Day view | Month view |
+|---|---|---|
+| Move | <kbd>←</kbd> <kbd>→</kbd> day | arrows day / week · <kbd>[</kbd> <kbd>]</kbd> month |
+| Select | <kbd>↑</kbd> <kbd>↓</kbd> meeting | |
+| Open | <kbd>enter</kbd> join call | <kbd>enter</kbd> open day |
+| Jump | <kbd>t</kbd> today · <kbd>m</kbd> month | <kbd>t</kbd> today · <kbd>esc</kbd> back |
+| Quit | <kbd>q</kbd> | <kbd>q</kbd> |
 
-`h` `j` `k` `l` work in place of the arrows. On quit, the day you were looking at stays printed in the terminal.
+<kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> work too. On quit, the day you were viewing stays in the terminal.
 
-## Status bars and scripts
+<br>
 
-When its output isn't a terminal (piped, a status bar, cron), gcal prints today's meetings and exits:
+## Reference
 
-```
+<details>
+<summary><b>Configuration</b></summary>
+
+<br>
+
+Settings come from `~/.config/gcal/.env`, then a `.env` next to the binary, then `./.env` (later wins), or the environment.
+
+| Variable | Default | |
+|---|---|---|
+| `PRIVATE_CAL_LINK` | asked on first run | Comma-separated links, each optionally named: `work=https://…,personal=https://…`. `gcal add` edits this for you. |
+| `CAL_TTL` | `5m` | Don't hit the network if the cache is newer than this. `CAL_TTL=0s gcal` forces a refresh. |
+
+</details>
+
+<details>
+<summary><b>Status bars and scripts</b></summary>
+
+<br>
+
+When the output isn't a terminal, gcal prints today's meetings and exits:
+
+```sh
 gcal | head -3
 ```
 
-Google rebuilds the feed on every request, which takes about 4 seconds for a busy calendar, so gcal caches each calendar. If the cache is younger than `CAL_TTL` (default 5 minutes), it never touches the network. In a terminal it opens instantly on the cached copy and refreshes behind a spinner.
+Google rebuilds the feed on every request (about 4 seconds for a busy calendar), so gcal caches it. Within `CAL_TTL` it never touches the network, which makes it safe to poll from a status bar.
 
-## Config
+</details>
 
-Settings are read from `~/.config/gcal/.env`, a `.env` next to the binary, a `.env` in the current directory (later files win), or the environment.
+<details>
+<summary><b>How it works</b></summary>
 
-| Env | Default | |
-|---|---|---|
-| `PRIVATE_CAL_LINK` | asked on first run | Comma-separated private iCal links, each optionally named: `work=https://…,personal=https://…`. `/basic.ics` is appended if missing. `gcal add` edits this for you. |
-| `CAL_TTL` | `5m` | Skip the network if the cache is younger. `CAL_TTL=0s gcal` forces a refresh. |
+<br>
 
-## How it works
+- **Fetch.** All calendars download in parallel and are cached under `~/Library/Caches/gcal-*.ics`. A calendar that fails to refresh keeps its cached copy. In a terminal, gcal opens on the cache and refreshes in the background.
+- **Parse.** A small iCalendar parser handles line folding, time zones, all-day events and escaped text.
+- **Recurrence.** Repeating meetings arrive once with their rule. gcal expands `DAILY`, `WEEKLY`, `MONTHLY` and `YEARLY` rules with `INTERVAL`, `BYDAY` (including `-1FR`), `BYMONTHDAY`, `UNTIL` and `COUNT`. It honours removed (`EXDATE`) and moved (`RECURRENCE-ID`) instances.
+- **Filter.** Cancelled meetings and ones you declined are hidden.
+- **Call links.** gcal uses the Meet link from the event's conference data. Failing that, it takes the first Meet, Zoom or Teams URL in the location or description.
+- **Terminal.** Raw mode via `stty` and the alternate screen. Go standard library only.
 
-- **Fetch.** Every calendar's ICS feed downloads in parallel. Each is cached under `~/Library/Caches/gcal-*.ics` (or the OS equivalent). A calendar that fails to refresh keeps its cached copy, and the error names it.
-- **Parse.** A small stdlib-only iCalendar parser handles line folding, `TZID` time zones, all-day events and escaped text.
-- **Recurrence.** The feed sends a recurring meeting once, with its `RRULE`, not one entry per day. gcal works out whether a given day is an instance: `DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` with `INTERVAL`, `BYDAY` (including `-1FR`-style), `BYMONTHDAY`, `UNTIL`, `COUNT`. `EXDATE` removals and `RECURRENCE-ID` moved instances are honoured.
-- **Filter.** Cancelled meetings and meetings you declined are dropped. Your email is read from the link.
-- **Terminal.** The interactive view uses `stty` raw mode and the terminal's alternate screen. No dependencies beyond the Go standard library.
+</details>
 
-## Limits
+<details>
+<summary><b>Limits</b></summary>
 
-- Read-only: the iCal link can't cancel, edit or RSVP. Use the Calendar API (e.g. `gcalcli`) for that.
+<br>
+
+- Read-only: the iCal link can't cancel, edit or RSVP. Use [gcalcli](https://github.com/insanum/gcalcli) for that.
 - Google's feed can lag live edits by a few minutes.
+- macOS builds only for now. `go install github.com/YashKumarVerma/gcal@latest` works elsewhere.
+
+</details>
