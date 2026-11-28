@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -32,17 +33,29 @@ func rawMode() (restore func(), ok bool) {
 type view struct {
 	day, cursor time.Time // cursor is the month view's selection
 	month, quit bool
+	sel         int  // selected meeting in the day view; -1 picks the current/next one
+	open        bool // enter pressed on a meeting
 }
 
 func (v *view) key(k string) {
 	if !v.month {
 		switch k {
 		case "\x1b[D", "h":
-			v.day = v.day.AddDate(0, 0, -1)
+			v.day, v.sel = v.day.AddDate(0, 0, -1), -1
 		case "\x1b[C", "l":
-			v.day = v.day.AddDate(0, 0, 1)
+			v.day, v.sel = v.day.AddDate(0, 0, 1), -1
+		case "\x1b[A", "k":
+			if v.sel > 0 {
+				v.sel--
+			}
+		case "\x1b[B", "j":
+			if v.sel >= 0 { // -1 until the list has loaded and a meeting is auto-selected
+				v.sel++
+			}
+		case "\r":
+			v.open = true
 		case "t":
-			v.day = midnight(time.Now())
+			v.day, v.sel = midnight(time.Now()), -1
 		case "m":
 			v.month, v.cursor = true, v.day
 		case "q", "\x1b", "\x03":
@@ -66,7 +79,7 @@ func (v *view) key(k string) {
 	case "t":
 		v.cursor = midnight(time.Now())
 	case "\r", "m":
-		v.day, v.month = v.cursor, false
+		v.day, v.month, v.sel = v.cursor, false, -1
 	case "\x1b":
 		v.month = false
 	case "q", "\x03":
@@ -84,6 +97,14 @@ func hints(pairs ...string) string {
 }
 
 // ponytail: busyness thresholds are fixed; make them configurable if 7+ meetings is normal for someone
+func openURL(u string) {
+	cmd := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		cmd = "open"
+	}
+	exec.Command(cmd, u).Start()
+}
+
 func monthGrid(evs []event, cursor, now time.Time) string {
 	var sb strings.Builder
 	first := time.Date(cursor.Year(), cursor.Month(), 1, 0, 0, 0, 0, time.Local)
@@ -122,7 +143,7 @@ func monthGrid(evs []event, cursor, now time.Time) string {
 }
 
 func interactive(evs []event, fresh bool, refresh func() ([]event, error), restore func()) {
-	v := &view{day: midnight(time.Now())}
+	v := &view{day: midnight(time.Now()), sel: -1}
 	type result struct {
 		evs []event
 		err error
@@ -150,7 +171,7 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 		fmt.Print("\033[?25h\033[?1049l")
 		restore()
 		now := time.Now()
-		fmt.Print(render(dayItems(evs, v.day), v.day, now))
+		fmt.Print(render(dayItems(evs, v.day), v.day, now, -1))
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -167,15 +188,35 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 	for {
 		now := time.Now()
 		var body string
-		hint := hints("←/→", "day", "t", "today", "m", "month", "q", "quit")
+		var hint string
 		if v.month {
-			body = monthGrid(evs, v.cursor, now) + "\n" + render(dayItems(evs, v.cursor), v.cursor, now)
+			body = monthGrid(evs, v.cursor, now) + "\n" + render(dayItems(evs, v.cursor), v.cursor, now, -1)
 			hint = hints("arrows", "move", "[ ]", "month", "enter", "open", "t", "today", "esc", "back", "q", "quit")
 		} else {
-			body = render(dayItems(evs, v.day), v.day, now)
+			items := dayItems(evs, v.day)
+			if len(items) > 0 { // keep -1 while loading so the default lands on the current meeting
+				if v.sel < 0 {
+					v.sel = autoSel(items, v.day, now)
+				}
+				v.sel = max(0, min(v.sel, len(items)-1))
+			}
+			join := grey + "no link" + reset
+			if len(items) > 0 && v.sel >= 0 && items[v.sel].link != "" {
+				join = hints("enter", "join")
+				if v.open {
+					status = grey + "opening " + items[v.sel].link + reset
+					openURL(items[v.sel].link)
+				}
+			} else if v.open {
+				status = grey + "no meeting link" + reset
+			}
+			v.open = false
+			body = render(items, v.day, now, v.sel)
+			hint = hints("↑/↓", "select") + grey + " · " + reset + join + grey + " · " + reset + hints("←/→", "day", "t", "today", "m", "month", "q", "quit")
 		}
 		if evs == nil && refreshing { // first run: nothing cached yet, don't claim "no meetings"
 			body = bold + v.day.Format("Mon 02 Jan") + reset + "\n" + grey + "loading…" + reset + "\n"
+			hint = hints("q", "quit")
 		}
 		foot := hint + grey
 		if refreshing {
@@ -193,6 +234,7 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 				exit()
 				return
 			}
+			status = ""
 			v.key(k)
 			if v.quit {
 				exit()

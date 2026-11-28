@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="404" height="370" viewBox="0 0 404 370">
-<rect width="404" height="370" rx="10" fill="#0d1117" stroke="#30363d"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="572" height="370" viewBox="0 0 572 370">
+<rect width="572" height="370" rx="10" fill="#0d1117" stroke="#30363d"/>
 <circle cx="20" cy="18" r="6" fill="#ff5f57"/><circle cx="40" cy="18" r="6" fill="#febc2e"/><circle cx="60" cy="18" r="6" fill="#28c840"/>
-<text x="202.0" y="22" fill="#8b949e" font-family="-apple-system,Segoe UI,sans-serif" font-size="12" text-anchor="middle">gcal</text>
+<text x="286.0" y="22" fill="#8b949e" font-family="-apple-system,Segoe UI,sans-serif" font-size="12" text-anchor="middle">gcal</text>
 <g font-family="SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
 <text x="20.0" y="64" fill="#7ee787">$</text>
 <text x="28.4" y="64" fill="#e6edf3">&#160;gcal</text>
@@ -15,62 +15,74 @@
 <text x="247.6" y="86" fill="#e6edf3">&#160;</text>
 <text x="256.0" y="86" fill="#d2a8ff">▌</text>
 <text x="264.5" y="86" fill="#6e7681">personal</text>
-<text x="20.0" y="108" fill="#e6edf3">&#160;&#160;</text>
-<text x="36.9" y="108" fill="#d2a8ff">all&#160;day</text>
-<text x="95.9" y="108" fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;&#160;</text>
-<text x="146.4" y="108" fill="#79c0ff">▌</text>
-<text x="154.9" y="108" fill="#e6edf3">&#160;Release&#160;freeze</text>
-<text x="20.0" y="130" fill="#6e7681">&#160;&#160;10:00–10:15&#160;&#160;</text>
-<text x="146.4" y="130" fill="#79c0ff">▌</text>
-<text x="154.9" y="130" fill="#e6edf3">&#160;</text>
-<text x="163.3" y="130" fill="#6e7681">Daily&#160;standup</text>
-<text x="20.0" y="152" fill="#6e7681">&#160;&#160;12:05–12:35&#160;&#160;</text>
-<text x="146.4" y="152" fill="#79c0ff">▌</text>
-<text x="154.9" y="152" fill="#e6edf3">&#160;</text>
-<text x="163.3" y="152" fill="#6e7681">Design&#160;review:&#160;billing&#160;v2</text>
-<text x="20.0" y="174" fill="#6e7681">&#160;&#160;13:15–13:45&#160;&#160;</text>
-<text x="146.4" y="174" fill="#d2a8ff">▌</text>
-<text x="154.9" y="174" fill="#e6edf3">&#160;</text>
-<text x="163.3" y="174" fill="#6e7681">Lunch&#160;with&#160;Priya</text>
-<text x="20.0" y="196" fill="#7ee787" font-weight="bold">●&#160;13:55–14:30</text>
-<text x="129.6" y="196" fill="#e6edf3">&#160;&#160;</text>
-<text x="146.4" y="196" fill="#79c0ff">▌</text>
-<text x="154.9" y="196" fill="#e6edf3">&#160;</text>
-<text x="163.3" y="196" fill="#e6edf3" font-weight="bold">Incident&#160;retro</text>
-<text x="281.3" y="196" fill="#e6edf3">&#160;&#160;</text>
-<text x="298.2" y="196" fill="#7ee787">20m&#160;left</text>
-<text x="20.0" y="218" fill="#ff7b72">&#160;&#160;────&#160;now&#160;14:10&#160;────</text>
-<text x="20.0" y="240" fill="#e3b341" font-weight="bold">→&#160;14:45–15:15</text>
-<text x="129.6" y="240" fill="#e6edf3">&#160;&#160;</text>
-<text x="146.4" y="240" fill="#79c0ff">▌</text>
-<text x="154.9" y="240" fill="#e6edf3">&#160;</text>
-<text x="163.3" y="240" fill="#e6edf3" font-weight="bold">1:1&#160;with&#160;manager</text>
-<text x="298.2" y="240" fill="#e6edf3">&#160;&#160;</text>
-<text x="315.1" y="240" fill="#e3b341">in&#160;35m</text>
-<text x="20.0" y="262" fill="#e6edf3">&#160;&#160;</text>
-<text x="36.9" y="262" fill="#56d4dd">16:05–17:05</text>
-<text x="129.6" y="262" fill="#e6edf3">&#160;&#160;</text>
-<text x="146.4" y="262" fill="#79c0ff">▌</text>
-<text x="154.9" y="262" fill="#e6edf3">&#160;Sprint&#160;planning</text>
-<text x="20.0" y="284" fill="#e6edf3">&#160;&#160;</text>
-<text x="36.9" y="284" fill="#56d4dd">18:05–19:05</text>
-<text x="129.6" y="284" fill="#e6edf3">&#160;&#160;</text>
-<text x="146.4" y="284" fill="#d2a8ff">▌</text>
-<text x="154.9" y="284" fill="#e6edf3">&#160;Gym</text>
-<text x="20.0" y="306" fill="#e6edf3">&#160;&#160;</text>
-<text x="36.9" y="306" fill="#56d4dd">19:35–20:05</text>
-<text x="129.6" y="306" fill="#e6edf3">&#160;&#160;</text>
-<text x="146.4" y="306" fill="#d2a8ff">▌</text>
-<text x="154.9" y="306" fill="#e6edf3">&#160;Call&#160;parents</text>
-<text x="20.0" y="350" fill="#56d4dd">←/→</text>
-<text x="45.3" y="350" fill="#6e7681">&#160;day</text>
-<text x="79.0" y="350" fill="#6e7681">&#160;·&#160;</text>
-<text x="104.3" y="350" fill="#56d4dd">t</text>
-<text x="112.7" y="350" fill="#6e7681">&#160;today</text>
-<text x="163.3" y="350" fill="#6e7681">&#160;·&#160;</text>
-<text x="188.6" y="350" fill="#56d4dd">m</text>
-<text x="197.0" y="350" fill="#6e7681">&#160;month</text>
-<text x="247.6" y="350" fill="#6e7681">&#160;·&#160;</text>
-<text x="272.9" y="350" fill="#56d4dd">q</text>
-<text x="281.3" y="350" fill="#6e7681">&#160;quit</text>
+<text x="20.0" y="108" fill="#e6edf3">&#160;&#160;&#160;&#160;</text>
+<text x="53.7" y="108" fill="#d2a8ff">all&#160;day</text>
+<text x="112.7" y="108" fill="#e6edf3">&#160;&#160;&#160;&#160;&#160;&#160;</text>
+<text x="163.3" y="108" fill="#79c0ff">▌</text>
+<text x="171.7" y="108" fill="#e6edf3">&#160;Release&#160;freeze</text>
+<text x="20.0" y="130" fill="#e6edf3">&#160;&#160;</text>
+<text x="36.9" y="130" fill="#6e7681">&#160;&#160;10:00–10:15&#160;&#160;</text>
+<text x="163.3" y="130" fill="#79c0ff">▌</text>
+<text x="171.7" y="130" fill="#e6edf3">&#160;</text>
+<text x="180.2" y="130" fill="#6e7681">Daily&#160;standup</text>
+<text x="20.0" y="152" fill="#e6edf3">&#160;&#160;</text>
+<text x="36.9" y="152" fill="#6e7681">&#160;&#160;12:05–12:35&#160;&#160;</text>
+<text x="163.3" y="152" fill="#79c0ff">▌</text>
+<text x="171.7" y="152" fill="#e6edf3">&#160;</text>
+<text x="180.2" y="152" fill="#6e7681">Design&#160;review:&#160;billing&#160;v2</text>
+<text x="20.0" y="174" fill="#e6edf3">&#160;&#160;</text>
+<text x="36.9" y="174" fill="#6e7681">&#160;&#160;13:15–13:45&#160;&#160;</text>
+<text x="163.3" y="174" fill="#d2a8ff">▌</text>
+<text x="171.7" y="174" fill="#e6edf3">&#160;</text>
+<text x="180.2" y="174" fill="#6e7681">Lunch&#160;with&#160;Priya</text>
+<text x="20.0" y="196" fill="#56d4dd" font-weight="bold">▸&#160;</text>
+<text x="36.9" y="196" fill="#7ee787" font-weight="bold">●&#160;13:55–14:30</text>
+<text x="146.4" y="196" fill="#e6edf3">&#160;&#160;</text>
+<text x="163.3" y="196" fill="#79c0ff">▌</text>
+<text x="171.7" y="196" fill="#e6edf3">&#160;</text>
+<text x="180.2" y="196" fill="#e6edf3" font-weight="bold">Incident&#160;retro</text>
+<text x="298.2" y="196" fill="#e6edf3">&#160;&#160;</text>
+<text x="315.1" y="196" fill="#7ee787">6m&#160;left</text>
+<text x="20.0" y="218" fill="#e6edf3">&#160;&#160;</text>
+<text x="36.9" y="218" fill="#ff7b72">&#160;&#160;────&#160;now&#160;14:23&#160;────</text>
+<text x="20.0" y="240" fill="#e6edf3">&#160;&#160;</text>
+<text x="36.9" y="240" fill="#e3b341" font-weight="bold">→&#160;14:45–15:15</text>
+<text x="146.4" y="240" fill="#e6edf3">&#160;&#160;</text>
+<text x="163.3" y="240" fill="#79c0ff">▌</text>
+<text x="171.7" y="240" fill="#e6edf3">&#160;</text>
+<text x="180.2" y="240" fill="#e6edf3" font-weight="bold">1:1&#160;with&#160;manager</text>
+<text x="315.1" y="240" fill="#e6edf3">&#160;&#160;</text>
+<text x="331.9" y="240" fill="#e3b341">in&#160;21m</text>
+<text x="20.0" y="262" fill="#e6edf3">&#160;&#160;&#160;&#160;</text>
+<text x="53.7" y="262" fill="#56d4dd">16:05–17:05</text>
+<text x="146.4" y="262" fill="#e6edf3">&#160;&#160;</text>
+<text x="163.3" y="262" fill="#79c0ff">▌</text>
+<text x="171.7" y="262" fill="#e6edf3">&#160;Sprint&#160;planning</text>
+<text x="20.0" y="284" fill="#e6edf3">&#160;&#160;&#160;&#160;</text>
+<text x="53.7" y="284" fill="#56d4dd">18:05–19:05</text>
+<text x="146.4" y="284" fill="#e6edf3">&#160;&#160;</text>
+<text x="163.3" y="284" fill="#d2a8ff">▌</text>
+<text x="171.7" y="284" fill="#e6edf3">&#160;Gym</text>
+<text x="20.0" y="306" fill="#e6edf3">&#160;&#160;&#160;&#160;</text>
+<text x="53.7" y="306" fill="#56d4dd">19:35–20:05</text>
+<text x="146.4" y="306" fill="#e6edf3">&#160;&#160;</text>
+<text x="163.3" y="306" fill="#d2a8ff">▌</text>
+<text x="171.7" y="306" fill="#e6edf3">&#160;Call&#160;parents</text>
+<text x="20.0" y="350" fill="#56d4dd">↑/↓</text>
+<text x="45.3" y="350" fill="#6e7681">&#160;select</text>
+<text x="104.3" y="350" fill="#6e7681">&#160;·&#160;</text>
+<text x="129.6" y="350" fill="#56d4dd">enter</text>
+<text x="171.7" y="350" fill="#6e7681">&#160;join</text>
+<text x="213.9" y="350" fill="#6e7681">&#160;·&#160;</text>
+<text x="239.2" y="350" fill="#56d4dd">←/→</text>
+<text x="264.5" y="350" fill="#6e7681">&#160;day</text>
+<text x="298.2" y="350" fill="#6e7681">&#160;·&#160;</text>
+<text x="323.5" y="350" fill="#56d4dd">t</text>
+<text x="331.9" y="350" fill="#6e7681">&#160;today</text>
+<text x="382.5" y="350" fill="#6e7681">&#160;·&#160;</text>
+<text x="407.8" y="350" fill="#56d4dd">m</text>
+<text x="416.2" y="350" fill="#6e7681">&#160;month</text>
+<text x="466.8" y="350" fill="#6e7681">&#160;·&#160;</text>
+<text x="492.1" y="350" fill="#56d4dd">q</text>
+<text x="500.5" y="350" fill="#6e7681">&#160;quit</text>
 </g></svg>

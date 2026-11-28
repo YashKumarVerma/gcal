@@ -31,7 +31,7 @@ In a terminal, gcal stays open. Piped or run from a status bar, it prints today 
 
 | View | Keys |
 |---|---|
-| Day | `←` `→` previous/next day · `t` today · `m` month view · `q` quit |
+| Day | `↑` `↓` select a meeting · `enter` join its call · `←` `→` previous/next day · `t` today · `m` month view · `q` quit |
 | Month | arrows move by day/week · `[` `]` previous/next month · `enter` open day · `t` today · `esc` back · `q` quit |
 
 The month view colours days by how busy they are (grey free, yellow 4–6 meetings, red 7+) and previews the selected day below the grid. On quit, the day you were viewing stays in the terminal.
@@ -42,6 +42,7 @@ The month view colours days by how busy they are (grey free, yellow 4–6 meetin
 - **Cache first.** If the cache is younger than `CAL_TTL` (default `5m`), it renders from the cache without touching the network. Otherwise the interactive view opens on the cached copy and refreshes behind a spinner; piped output waits for the refresh. Safe to call from a status bar.
 - **Parse.** A small stdlib-only iCalendar parser handles line folding, `TZID` time zones, all-day events, and escaped text.
 - **Recurrence.** The feed sends a recurring meeting once, with its `RRULE`, not one entry per day. gcal checks whether today is an instance: `DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` with `INTERVAL`, `BYDAY` (including `-1FR`-style), `BYMONTHDAY`, `UNTIL`, `COUNT`. `EXDATE` removals and `RECURRENCE-ID` moved instances are honoured.
+- **Call links.** Google Meet links come from the event's conference field; otherwise the first Meet, Zoom or Teams URL in the location or description. `enter` opens it in your browser.
 - **Filter.** Drops cancelled events and events you declined (your email is read from the link). A meeting that's on two of your calendars shows once.
 - **Render.** Done meetings are grey, in-progress green with time left, next one yellow with time until start, a red line marks now. With several calendars, a coloured bar shows which one a meeting is from.
 

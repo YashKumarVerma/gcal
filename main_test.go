@@ -141,3 +141,58 @@ func TestSaveSpecTightensMode(t *testing.T) {
 		t.Fatalf("mode %v", fi.Mode().Perm())
 	}
 }
+
+func TestCallLinks(t *testing.T) {
+	ist, _ := time.LoadLocation("Asia/Kolkata")
+	time.Local = ist
+	evs := parse(strings.NewReader(`BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:meet
+DTSTART:20261127T050000Z
+DTEND:20261127T053000Z
+SUMMARY:Meet
+DESCRIPTION:Join with Google Meet: https://meet.google.com/old-link-xyz\nmore
+X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij
+END:VEVENT
+BEGIN:VEVENT
+UID:zoom
+DTSTART:20261127T060000Z
+DTEND:20261127T063000Z
+SUMMARY:Zoom
+DESCRIPTION:Hi\,\nJoin: https://us02web.zoom.us/j/123456?pwd=abc\nThanks
+END:VEVENT
+BEGIN:VEVENT
+UID:none
+DTSTART:20261127T070000Z
+DTEND:20261127T073000Z
+SUMMARY:Desk
+LOCATION:Room 4
+END:VEVENT
+END:VCALENDAR`), "")
+	var got []string
+	for _, it := range dayItems(evs, time.Date(2026, 11, 27, 0, 0, 0, 0, ist)) {
+		got = append(got, it.link)
+	}
+	want := "https://meet.google.com/abc-defg-hij|https://us02web.zoom.us/j/123456?pwd=abc|"
+	if s := strings.Join(got, "|"); s != want {
+		t.Fatalf("got %q want %q", s, want)
+	}
+}
+
+func TestSelectAndOpen(t *testing.T) {
+	v := &view{day: time.Date(2026, 11, 27, 0, 0, 0, 0, time.Local), sel: 1}
+	v.key("\x1b[B")
+	v.key("\x1b[A")
+	v.key("\x1b[A")
+	if v.sel != 0 {
+		t.Fatalf("sel %d", v.sel)
+	}
+	v.key("\r")
+	if !v.open || v.month {
+		t.Fatal("enter in day view should request open")
+	}
+	v.key("\x1b[C")
+	if v.sel != -1 {
+		t.Fatal("changing day should reset selection")
+	}
+}

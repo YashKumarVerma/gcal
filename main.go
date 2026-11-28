@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ type event struct {
 	recurID             time.Time
 	exdates             []time.Time
 	cal                 int
+	conf, linkInText    string // X-GOOGLE-CONFERENCE; first call URL found in LOCATION/DESCRIPTION
 }
 
 func param(params, key string) string {
@@ -101,6 +103,12 @@ func parse(r io.Reader, me string) []event {
 			}
 		case "STATUS":
 			cur.cancelled = val == "CANCELLED"
+		case "X-GOOGLE-CONFERENCE":
+			cur.conf = val
+		case "LOCATION", "DESCRIPTION":
+			if cur.linkInText == "" {
+				cur.linkInText = callURL.FindString(val)
+			}
 		case "ATTENDEE":
 			if me != "" && strings.EqualFold(strings.TrimPrefix(val, "mailto:"), me) && param(params, "PARTSTAT") == "DECLINED" {
 				cur.declined = true
@@ -123,6 +131,9 @@ func days(a, b time.Time) int {
 	by, bm, bd := b.Date()
 	return int(time.Date(by, bm, bd, 0, 0, 0, 0, time.UTC).Sub(time.Date(ay, am, ad, 0, 0, 0, 0, time.UTC)).Hours() / 24)
 }
+
+// callURL matches Meet/Zoom/Teams links; stops at whitespace and at iCal escapes (\\n, \\,).
+var callURL = regexp.MustCompile(`https://(?:[\w-]+\.)?(?:meet\.google\.com|zoom\.us|teams\.microsoft\.com|teams\.live\.com)/[^\s<>"'\\)]+`)
 
 var wdays = map[string]time.Weekday{"SU": 0, "MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6}
 
@@ -245,6 +256,7 @@ type item struct {
 	title      string
 	allDay     bool
 	cal        int
+	link       string
 }
 
 func dayItems(evs []event, day time.Time) []item {
@@ -270,7 +282,11 @@ func dayItems(evs []event, day time.Time) []item {
 				}
 				seen[k] = true
 			}
-			items = append(items, item{s.In(time.Local), s.Add(e.end.Sub(e.start)).In(time.Local), e.summary, e.allDay, e.cal})
+			link := e.conf
+			if link == "" {
+				link = e.linkInText
+			}
+			items = append(items, item{s.In(time.Local), s.Add(e.end.Sub(e.start)).In(time.Local), e.summary, e.allDay, e.cal, link})
 		}
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -403,7 +419,7 @@ func main() {
 		}
 	}
 	now := time.Now()
-	fmt.Print(render(dayItems(evs, now), now, now))
+	fmt.Print(render(dayItems(evs, now), now, now, -1))
 }
 
 func fetch(u string) ([]byte, error) {
@@ -436,7 +452,8 @@ func midnight(t time.Time) time.Time {
 }
 
 // render lists day's meetings; now/next markers only apply when day is today.
-func render(items []item, day, now time.Time) string {
+// sel >= 0 adds a selection gutter (interactive mode) and marks items[sel].
+func render(items []item, day, now time.Time, sel int) string {
 	var sb strings.Builder
 	isToday := midnight(day).Equal(midnight(now))
 	fmt.Fprintf(&sb, "%s%s%s  ", bold, day.Format("Mon 02 Jan"), reset)
@@ -464,7 +481,16 @@ func render(items []item, day, now time.Time) string {
 		return sb.String()
 	}
 	nextShown, nowShown := false, !isToday
-	for _, it := range items {
+	gutter := func(i int) string {
+		switch {
+		case sel < 0:
+			return ""
+		case i == sel:
+			return cyan + bold + "▸ " + reset
+		}
+		return "  "
+	}
+	for i, it := range items {
 		when := it.start.Format("15:04") + "–" + it.end.Format("15:04")
 		bar := ""
 		if len(cals) > 1 {
@@ -472,8 +498,9 @@ func render(items []item, day, now time.Time) string {
 		}
 		if !nowShown && !it.allDay && it.start.After(now) {
 			nowShown = true
-			fmt.Fprintf(&sb, "%s  ──── now %s ────%s\n", red, now.Format("15:04"), reset)
+			fmt.Fprintf(&sb, "%s%s  ──── now %s ────%s\n", gutter(-1), red, now.Format("15:04"), reset)
 		}
+		sb.WriteString(gutter(i))
 		switch {
 		case it.allDay:
 			fmt.Fprintf(&sb, "  %sall day%s      %s%s\n", magenta, reset, bar, it.title)
@@ -489,12 +516,33 @@ func render(items []item, day, now time.Time) string {
 		}
 	}
 	if !nowShown {
-		fmt.Fprintf(&sb, "%s  ──── now %s ────%s\n", red, now.Format("15:04"), reset)
+		fmt.Fprintf(&sb, "%s%s  ──── now %s ────%s\n", gutter(-1), red, now.Format("15:04"), reset)
 	}
 	if isToday && !nextShown {
 		fmt.Fprintf(&sb, "%sno more meetings today%s\n", grey, reset)
 	}
 	return sb.String()
+}
+
+// autoSel picks the current or next meeting today, else the first timed one.
+func autoSel(items []item, day, now time.Time) int {
+	today := midnight(day).Equal(midnight(now))
+	first := -1
+	for i, it := range items {
+		if it.allDay {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		if today && it.end.After(now) {
+			return i
+		}
+	}
+	if today && first >= 0 {
+		return len(items) - 1
+	}
+	return max(first, 0)
 }
 
 func mins(d time.Duration) string {
