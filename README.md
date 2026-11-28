@@ -21,10 +21,21 @@ Opening a browser tab to answer "what's next and when" is slow. Workspace admins
 
 The link is a secret. Anyone holding it can read your calendar. Reset it on the same settings page if it leaks.
 
+## Keys
+
+In a terminal, gcal stays open. Piped or run from a status bar, it prints today and exits.
+
+| View | Keys |
+|---|---|
+| Day | `←` `→` previous/next day · `t` today · `m` month view · `q` quit |
+| Month | arrows move by day/week · `[` `]` previous/next month · `enter` open day · `t` today · `esc` back · `q` quit |
+
+The month view greys out days with no meetings and previews the selected day below the grid. On quit, the day you were viewing stays in the terminal.
+
 ## How it works
 
 - **Fetch.** Downloads the ICS feed. Google rebuilds it on every request (about 4s for a busy calendar, no ETag), so the response is cached at `~/Library/Caches/cal.ics` (or the OS equivalent).
-- **Cache first.** If the cache is younger than `CAL_TTL` (default `5m`), it renders from the cache and exits without touching the network. Otherwise it renders the cached copy right away, refreshes behind a spinner, and redraws in place. Safe to call from a status bar.
+- **Cache first.** If the cache is younger than `CAL_TTL` (default `5m`), it renders from the cache without touching the network. Otherwise the interactive view opens on the cached copy and refreshes behind a spinner; piped output waits for the refresh. Safe to call from a status bar.
 - **Parse.** A small stdlib-only iCalendar parser handles line folding, `TZID` time zones, all-day events, and escaped text.
 - **Recurrence.** The feed sends a recurring meeting once, with its `RRULE`, not one entry per day. gcal checks whether today is an instance: `DAILY`/`WEEKLY`/`MONTHLY`/`YEARLY` with `INTERVAL`, `BYDAY` (including `-1FR`-style), `BYMONTHDAY`, `UNTIL`, `COUNT`. `EXDATE` removals and `RECURRENCE-ID` moved instances are honoured.
 - **Filter.** Drops cancelled events and events you declined (your email is read from the link).

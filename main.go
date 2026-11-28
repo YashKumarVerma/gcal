@@ -245,8 +245,8 @@ type item struct {
 	allDay     bool
 }
 
-func today(evs []event, now time.Time) []item {
-	y, m, d := now.Date()
+func dayItems(evs []event, day time.Time) []item {
+	y, m, d := day.Date()
 	d0 := time.Date(y, m, d, 0, 0, 0, 0, time.Local)
 	d1 := d0.AddDate(0, 0, 1)
 	overridden := map[string]bool{}
@@ -321,51 +321,48 @@ func main() {
 	if dir, err := os.UserCacheDir(); err == nil {
 		cache = filepath.Join(dir, "cal.ics")
 	}
-	tty := false
-	if fi, err := os.Stdout.Stat(); err == nil {
-		tty = fi.Mode()&os.ModeCharDevice != 0
-	}
-
-	shown := 0
-	if b, err := os.ReadFile(cache); err == nil {
-		out := render(today(parse(bytes.NewReader(b), me), time.Now()))
-		fmt.Print(out)
-		shown = strings.Count(out, "\n")
-		ttl, err := time.ParseDuration(os.Getenv("CAL_TTL"))
-		if err != nil {
-			ttl = 5 * time.Minute
-		}
-		if fi, err := os.Stat(cache); err == nil && time.Since(fi.ModTime()) < ttl {
-			return
-		}
-	}
-
-	done := make(chan struct{})
-	if tty {
-		go spin(done)
-	}
-	b, err := fetch(u)
-	close(done)
-	if tty {
-		fmt.Print("\r\033[K")
-	}
+	ttl, err := time.ParseDuration(os.Getenv("CAL_TTL"))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "\033[90mrefresh failed (%v), showing cache\033[0m\n", err)
-		if shown == 0 {
-			os.Exit(1)
+		ttl = 5 * time.Minute
+	}
+
+	var evs []event
+	fresh := false
+	if b, err := os.ReadFile(cache); err == nil {
+		evs = parse(bytes.NewReader(b), me)
+		if fi, err := os.Stat(cache); err == nil {
+			fresh = time.Since(fi.ModTime()) < ttl
 		}
+	}
+	refresh := func() ([]event, error) {
+		b, err := fetch(u)
+		if err != nil {
+			return nil, err
+		}
+		tmp := cache + ".tmp"
+		if os.WriteFile(tmp, b, 0o600) == nil {
+			os.Rename(tmp, cache)
+		}
+		return parse(bytes.NewReader(b), me), nil
+	}
+
+	if restore, ok := rawMode(); ok {
+		interactive(evs, fresh, refresh, restore)
 		return
 	}
-	tmp := cache + ".tmp"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		os.Rename(tmp, cache)
+	if evs == nil || !fresh {
+		e, err := refresh()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "refresh failed (%v)\n", err)
+			if evs == nil {
+				os.Exit(1)
+			}
+		} else {
+			evs = e
+		}
 	}
-	if tty && shown > 0 {
-		fmt.Printf("\033[%dA\033[J", shown)
-	} else if shown > 0 {
-		return
-	}
-	fmt.Print(render(today(parse(bytes.NewReader(b), me), time.Now())))
+	now := time.Now()
+	fmt.Print(render(dayItems(evs, now), now, now))
 }
 
 func fetch(u string) ([]byte, error) {
@@ -380,26 +377,33 @@ func fetch(u string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-func spin(done chan struct{}) {
-	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-	for i := 0; ; i++ {
-		select {
-		case <-done:
-			return
-		case <-time.After(80 * time.Millisecond):
-			fmt.Printf("\r\033[90m%s refreshing…\033[0m", frames[i%len(frames)])
-		}
-	}
-}
-
 const grey, green, yellow, bold, reset = "\033[90m", "\033[32m", "\033[33m", "\033[1m", "\033[0m"
 
-func render(items []item) string {
-	now := time.Now()
+func midnight(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.Local)
+}
+
+// render lists day's meetings; now/next markers only apply when day is today.
+func render(items []item, day, now time.Time) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "%s%s%s\n", bold, now.Format("Mon 02 Jan"), reset)
+	isToday := midnight(day).Equal(midnight(now))
+	fmt.Fprintf(&sb, "%s%s%s", bold, day.Format("Mon 02 Jan"), reset)
+	if !isToday {
+		switch n := days(now, day); {
+		case n == 1:
+			fmt.Fprintf(&sb, "  %stomorrow%s", grey, reset)
+		case n == -1:
+			fmt.Fprintf(&sb, "  %syesterday%s", grey, reset)
+		case n > 0:
+			fmt.Fprintf(&sb, "  %sin %d days%s", grey, n, reset)
+		default:
+			fmt.Fprintf(&sb, "  %s%d days ago%s", grey, -n, reset)
+		}
+	}
+	sb.WriteString("\n")
 	if len(items) == 0 {
-		sb.WriteString("no meetings today\n")
+		sb.WriteString("no meetings\n")
 		return sb.String()
 	}
 	nextShown := false
@@ -410,16 +414,16 @@ func render(items []item) string {
 			fmt.Fprintf(&sb, "    all day    %s\n", it.title)
 		case !it.end.After(now):
 			fmt.Fprintf(&sb, "%s  %s  %s%s\n", grey, when, it.title, reset)
-		case !it.start.After(now):
+		case isToday && !it.start.After(now):
 			fmt.Fprintf(&sb, "%s%s● %s  %s  (now, %s left)%s\n", green, bold, when, it.title, mins(it.end.Sub(now)), reset)
-		case !nextShown:
+		case isToday && !nextShown:
 			nextShown = true
 			fmt.Fprintf(&sb, "%s%s→ %s  %s  (in %s)%s\n", yellow, bold, when, it.title, mins(it.start.Sub(now)), reset)
 		default:
 			fmt.Fprintf(&sb, "  %s  %s\n", when, it.title)
 		}
 	}
-	if !nextShown {
+	if isToday && !nextShown {
 		fmt.Fprintf(&sb, "%sno more meetings today%s\n", grey, reset)
 	}
 	return sb.String()

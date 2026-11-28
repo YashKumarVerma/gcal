@@ -56,7 +56,7 @@ END:VCALENDAR`
 func TestToday(t *testing.T) {
 	ist, _ := time.LoadLocation("Asia/Kolkata")
 	time.Local = ist
-	got := today(parse(strings.NewReader(ics), "me@x.in"), time.Date(2026, 11, 27, 12, 0, 0, 0, ist))
+	got := dayItems(parse(strings.NewReader(ics), "me@x.in"), time.Date(2026, 11, 27, 12, 0, 0, 0, ist))
 	var titles []string
 	for _, it := range got {
 		titles = append(titles, it.start.Format("15:04")+" "+it.title)
@@ -64,5 +64,32 @@ func TestToday(t *testing.T) {
 	want := "11:00 Standup (moved)|14:00 Design, review|16:00 Last Friday"
 	if s := strings.Join(titles, "|"); s != want {
 		t.Fatalf("got %q want %q", s, want)
+	}
+}
+
+func TestKeys(t *testing.T) {
+	d := func(m time.Month, day int) time.Time { return time.Date(2026, m, day, 0, 0, 0, 0, time.Local) }
+	v := &view{day: d(11, 30)}
+	for _, k := range []string{"\x1b[C", "\x1b[D", "\x1b[C"} {
+		v.key(k)
+	}
+	if !v.day.Equal(d(12, 1)) {
+		t.Fatalf("arrows: got %v", v.day)
+	}
+	for _, k := range []string{"m", "\x1b[B", "]", "\r"} { // month view: down a week, next month, open
+		v.key(k)
+	}
+	if v.month || !v.day.Equal(d(1, 8).AddDate(1, 0, 0)) {
+		t.Fatalf("month jump: got %v month=%v", v.day, v.month)
+	}
+	v.key("m")
+	v.key("\x1b[C")
+	v.key("\x1b") // esc cancels
+	if v.month || !v.day.Equal(d(1, 8).AddDate(1, 0, 0)) {
+		t.Fatalf("esc: got %v", v.day)
+	}
+	v.key("q")
+	if !v.quit {
+		t.Fatal("q should quit")
 	}
 }

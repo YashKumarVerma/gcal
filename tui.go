@@ -1,0 +1,192 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+// rawMode puts the terminal in raw mode via stty. ok is false when stdin/stdout aren't a terminal.
+func rawMode() (restore func(), ok bool) {
+	if fi, err := os.Stdout.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+		return nil, false
+	}
+	stty := func(args ...string) (string, error) {
+		cmd := exec.Command("stty", args...)
+		cmd.Stdin = os.Stdin
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	saved, err := stty("-g")
+	if err != nil {
+		return nil, false
+	}
+	if _, err := stty("raw", "-echo"); err != nil {
+		return nil, false
+	}
+	return func() { stty(saved) }, true
+}
+
+type view struct {
+	day, cursor time.Time // cursor is the month view's selection
+	month, quit bool
+}
+
+func (v *view) key(k string) {
+	if !v.month {
+		switch k {
+		case "\x1b[D", "h":
+			v.day = v.day.AddDate(0, 0, -1)
+		case "\x1b[C", "l":
+			v.day = v.day.AddDate(0, 0, 1)
+		case "t":
+			v.day = midnight(time.Now())
+		case "m":
+			v.month, v.cursor = true, v.day
+		case "q", "\x1b", "\x03":
+			v.quit = true
+		}
+		return
+	}
+	switch k {
+	case "\x1b[D", "h":
+		v.cursor = v.cursor.AddDate(0, 0, -1)
+	case "\x1b[C", "l":
+		v.cursor = v.cursor.AddDate(0, 0, 1)
+	case "\x1b[A", "k":
+		v.cursor = v.cursor.AddDate(0, 0, -7)
+	case "\x1b[B", "j":
+		v.cursor = v.cursor.AddDate(0, 0, 7)
+	case "[", "\x1b[5~":
+		v.cursor = v.cursor.AddDate(0, -1, 0)
+	case "]", "\x1b[6~":
+		v.cursor = v.cursor.AddDate(0, 1, 0)
+	case "t":
+		v.cursor = midnight(time.Now())
+	case "\r", "m":
+		v.day, v.month = v.cursor, false
+	case "\x1b":
+		v.month = false
+	case "q", "\x03":
+		v.quit = true
+	}
+}
+
+func monthGrid(evs []event, cursor, now time.Time) string {
+	var sb strings.Builder
+	first := time.Date(cursor.Year(), cursor.Month(), 1, 0, 0, 0, 0, time.Local)
+	fmt.Fprintf(&sb, "%s%s%s\n%sMo Tu We Th Fr Sa Su%s\n", bold, first.Format("January 2006"), reset, grey, reset)
+	sb.WriteString(strings.Repeat("   ", (int(first.Weekday())+6)%7))
+	for d := first; d.Month() == first.Month(); d = d.AddDate(0, 0, 1) {
+		style := grey // no meetings
+		for _, it := range dayItems(evs, d) {
+			if !it.allDay {
+				style = ""
+				break
+			}
+		}
+		if d.Equal(midnight(now)) {
+			style += bold + "\033[4m"
+		}
+		if d.Equal(cursor) {
+			style += "\033[7m"
+		}
+		fmt.Fprintf(&sb, "%s%2d%s ", style, d.Day(), reset)
+		if d.Weekday() == time.Sunday {
+			sb.WriteString("\n")
+		}
+	}
+	return strings.TrimRight(sb.String(), "\n") + "\n"
+}
+
+func interactive(evs []event, fresh bool, refresh func() ([]event, error), restore func()) {
+	v := &view{day: midnight(time.Now())}
+	type result struct {
+		evs []event
+		err error
+	}
+	refreshed := make(chan result, 1)
+	refreshing := evs == nil || !fresh
+	if refreshing {
+		go func() { e, err := refresh(); refreshed <- result{e, err} }()
+	}
+	keys := make(chan string)
+	go func() {
+		buf := make([]byte, 16)
+		for {
+			n, err := os.Stdin.Read(buf)
+			if err != nil {
+				close(keys)
+				return
+			}
+			keys <- string(buf[:n])
+		}
+	}()
+
+	fmt.Print("\033[?1049h\033[?25l") // alternate screen, hide cursor
+	exit := func() {
+		fmt.Print("\033[?25h\033[?1049l")
+		restore()
+		now := time.Now()
+		fmt.Print(render(dayItems(evs, v.day), v.day, now))
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			exit()
+			panic(r)
+		}
+	}()
+
+	status := ""
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+	frame := 0
+	for {
+		now := time.Now()
+		var body string
+		hint := "←/→ day · t today · m month · q quit"
+		if v.month {
+			body = monthGrid(evs, v.cursor, now) + "\n" + render(dayItems(evs, v.cursor), v.cursor, now)
+			hint = "arrows move · [ ] month · enter open · t today · esc back · q quit"
+		} else {
+			body = render(dayItems(evs, v.day), v.day, now)
+		}
+		foot := grey + hint
+		if refreshing {
+			foot += "   " + frames[frame%len(frames)] + " refreshing…"
+		} else if status != "" {
+			foot += "   " + status
+		}
+		out := strings.ReplaceAll(body+"\n"+foot+reset, "\n", "\033[K\r\n")
+		fmt.Print("\033[H" + out + "\033[K\033[J")
+
+	wait:
+		select {
+		case k, ok := <-keys:
+			if !ok {
+				exit()
+				return
+			}
+			v.key(k)
+			if v.quit {
+				exit()
+				return
+			}
+		case r := <-refreshed:
+			refreshing = false
+			if r.err != nil {
+				status = "refresh failed: " + r.err.Error()
+			} else {
+				evs = r.evs
+			}
+		case <-tick.C:
+			frame++
+			if !refreshing && frame%300 != 0 { // redraw every 30s for countdowns
+				goto wait
+			}
+		}
+	}
+}
