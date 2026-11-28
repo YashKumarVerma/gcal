@@ -377,7 +377,17 @@ func fetch(u string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-const grey, green, yellow, bold, reset = "\033[90m", "\033[32m", "\033[33m", "\033[1m", "\033[0m"
+const (
+	grey    = "\033[90m"
+	red     = "\033[31m"
+	green   = "\033[32m"
+	yellow  = "\033[33m"
+	magenta = "\033[35m"
+	cyan    = "\033[36m"
+	bold    = "\033[1m"
+	reset   = "\033[0m"
+	badge   = "\033[1;97;44m" // bold white on blue
+)
 
 func midnight(t time.Time) time.Time {
 	y, m, d := t.Date()
@@ -388,40 +398,47 @@ func midnight(t time.Time) time.Time {
 func render(items []item, day, now time.Time) string {
 	var sb strings.Builder
 	isToday := midnight(day).Equal(midnight(now))
-	fmt.Fprintf(&sb, "%s%s%s", bold, day.Format("Mon 02 Jan"), reset)
-	if !isToday {
-		switch n := days(now, day); {
-		case n == 1:
-			fmt.Fprintf(&sb, "  %stomorrow%s", grey, reset)
-		case n == -1:
-			fmt.Fprintf(&sb, "  %syesterday%s", grey, reset)
-		case n > 0:
-			fmt.Fprintf(&sb, "  %sin %d days%s", grey, n, reset)
-		default:
-			fmt.Fprintf(&sb, "  %s%d days ago%s", grey, -n, reset)
-		}
+	fmt.Fprintf(&sb, "%s%s%s  ", bold, day.Format("Mon 02 Jan"), reset)
+	switch n := days(now, day); {
+	case n == 0:
+		fmt.Fprintf(&sb, "%s today %s", badge, reset)
+	case n == 1:
+		fmt.Fprintf(&sb, "%stomorrow%s", grey, reset)
+	case n == -1:
+		fmt.Fprintf(&sb, "%syesterday%s", grey, reset)
+	case n > 0:
+		fmt.Fprintf(&sb, "%sin %d days%s", grey, n, reset)
+	default:
+		fmt.Fprintf(&sb, "%s%d days ago%s", grey, -n, reset)
 	}
 	sb.WriteString("\n")
 	if len(items) == 0 {
-		sb.WriteString("no meetings\n")
+		fmt.Fprintf(&sb, "%sno meetings%s\n", grey, reset)
 		return sb.String()
 	}
-	nextShown := false
+	nextShown, nowShown := false, !isToday
 	for _, it := range items {
 		when := it.start.Format("15:04") + "–" + it.end.Format("15:04")
+		if !nowShown && !it.allDay && it.start.After(now) {
+			nowShown = true
+			fmt.Fprintf(&sb, "%s  ──── now %s ────%s\n", red, now.Format("15:04"), reset)
+		}
 		switch {
 		case it.allDay:
-			fmt.Fprintf(&sb, "    all day    %s\n", it.title)
+			fmt.Fprintf(&sb, "  %sall day%s      %s\n", magenta, reset, it.title)
 		case !it.end.After(now):
 			fmt.Fprintf(&sb, "%s  %s  %s%s\n", grey, when, it.title, reset)
 		case isToday && !it.start.After(now):
-			fmt.Fprintf(&sb, "%s%s● %s  %s  (now, %s left)%s\n", green, bold, when, it.title, mins(it.end.Sub(now)), reset)
+			fmt.Fprintf(&sb, "%s%s● %s%s  %s%s%s  %s%s left%s\n", green, bold, when, reset, bold, it.title, reset, green, mins(it.end.Sub(now)), reset)
 		case isToday && !nextShown:
 			nextShown = true
-			fmt.Fprintf(&sb, "%s%s→ %s  %s  (in %s)%s\n", yellow, bold, when, it.title, mins(it.start.Sub(now)), reset)
+			fmt.Fprintf(&sb, "%s%s→ %s%s  %s%s%s  %sin %s%s\n", yellow, bold, when, reset, bold, it.title, reset, yellow, mins(it.start.Sub(now)), reset)
 		default:
-			fmt.Fprintf(&sb, "  %s  %s\n", when, it.title)
+			fmt.Fprintf(&sb, "  %s%s%s  %s\n", cyan, when, reset, it.title)
 		}
+	}
+	if !nowShown {
+		fmt.Fprintf(&sb, "%s  ──── now %s ────%s\n", red, now.Format("15:04"), reset)
 	}
 	if isToday && !nextShown {
 		fmt.Fprintf(&sb, "%sno more meetings today%s\n", grey, reset)

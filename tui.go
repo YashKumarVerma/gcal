@@ -74,21 +74,39 @@ func (v *view) key(k string) {
 	}
 }
 
+// hints renders "key label" pairs with the keys highlighted.
+func hints(pairs ...string) string {
+	var parts []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		parts = append(parts, cyan+pairs[i]+reset+grey+" "+pairs[i+1]+reset)
+	}
+	return strings.Join(parts, grey+" · "+reset)
+}
+
+// ponytail: busyness thresholds are fixed; make them configurable if 7+ meetings is normal for someone
 func monthGrid(evs []event, cursor, now time.Time) string {
 	var sb strings.Builder
 	first := time.Date(cursor.Year(), cursor.Month(), 1, 0, 0, 0, 0, time.Local)
 	fmt.Fprintf(&sb, "%s%s%s\n%sMo Tu We Th Fr Sa Su%s\n", bold, first.Format("January 2006"), reset, grey, reset)
 	sb.WriteString(strings.Repeat("   ", (int(first.Weekday())+6)%7))
+	today := midnight(now)
 	for d := first; d.Month() == first.Month(); d = d.AddDate(0, 0, 1) {
-		style := grey // no meetings
+		n := 0
 		for _, it := range dayItems(evs, d) {
 			if !it.allDay {
-				style = ""
-				break
+				n++
 			}
 		}
-		if d.Equal(midnight(now)) {
-			style += bold + "\033[4m"
+		style := ""
+		switch {
+		case d.Equal(today):
+			style = green + bold + "\033[4m"
+		case n == 0 || d.Before(today):
+			style = grey
+		case n >= 7:
+			style = red + bold
+		case n >= 4:
+			style = yellow
 		}
 		if d.Equal(cursor) {
 			style += "\033[7m"
@@ -98,7 +116,9 @@ func monthGrid(evs []event, cursor, now time.Time) string {
 			sb.WriteString("\n")
 		}
 	}
-	return strings.TrimRight(sb.String(), "\n") + "\n"
+	out := strings.TrimRight(sb.String(), "\n") + "\n"
+	return out + grey + "■ free  " + reset + "■" + grey + " 1–3  " + yellow + "■" + grey + " 4–6  " +
+		red + "■" + grey + " 7+  " + green + "■" + grey + " today" + reset + "\n"
 }
 
 func interactive(evs []event, fresh bool, refresh func() ([]event, error), restore func()) {
@@ -147,14 +167,14 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 	for {
 		now := time.Now()
 		var body string
-		hint := "←/→ day · t today · m month · q quit"
+		hint := hints("←/→", "day", "t", "today", "m", "month", "q", "quit")
 		if v.month {
 			body = monthGrid(evs, v.cursor, now) + "\n" + render(dayItems(evs, v.cursor), v.cursor, now)
-			hint = "arrows move · [ ] month · enter open · t today · esc back · q quit"
+			hint = hints("arrows", "move", "[ ]", "month", "enter", "open", "t", "today", "esc", "back", "q", "quit")
 		} else {
 			body = render(dayItems(evs, v.day), v.day, now)
 		}
-		foot := grey + hint
+		foot := hint + grey
 		if refreshing {
 			foot += "   " + frames[frame%len(frames)] + " refreshing…"
 		} else if status != "" {
