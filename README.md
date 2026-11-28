@@ -4,10 +4,10 @@ Today's Google Calendar meetings in your terminal, from the calendar's private i
 
 ```
 Fri 27 Nov
-  11:00–11:20  Sync: Payments Tech          (grey: done)
-● 17:30–18:15  Scoping Discussion  (now, 26m left)
+  11:00–11:20  Team sync                    (grey: done)
+● 17:30–18:15  Design review  (now, 26m left)
 → 18:00–18:25  Catchup  (in 11m)
-  19:00–19:50  Investments Setup
+  19:00–19:50  1:1
 ```
 
 ## Why
