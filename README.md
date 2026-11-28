@@ -11,14 +11,18 @@ Opening a browser tab to answer "what's next and when" is slow. Workspace admins
 ## Setup
 
 1. Google Calendar → Settings → your calendar → **Secret address in iCal format**. Copy it.
-2. Put it in a `.env` next to the binary (or in the directory you run from):
+2. Install:
    ```
-   PRIVATE_CAL_LINK=https://calendar.google.com/calendar/ical/<you>/private-<hash>/basic.ics
+   brew install YashKumarVerma/tap/gcal
    ```
-3. Build and run:
+   or `go install github.com/YashKumarVerma/gcal@latest`.
+3. Save the link and run:
    ```
-   go build -o gcal . && ./gcal
+   mkdir -p ~/.config/gcal && chmod 700 ~/.config/gcal
+   echo "PRIVATE_CAL_LINK='<your link>'" > ~/.config/gcal/.env
+   gcal
    ```
+   A `.env` next to the binary or in the current directory also works, as does exporting `PRIVATE_CAL_LINK`.
 
 The link is a secret. Anyone holding it can read your calendar. Reset it on the same settings page if it leaks.
 

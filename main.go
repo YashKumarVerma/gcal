@@ -272,9 +272,12 @@ func today(evs []event, now time.Time) []item {
 	return items
 }
 
-// loadEnv sets KEY=VALUE lines from .env next to the binary, then ./.env (later wins, both override the shell).
+// loadEnv sets KEY=VALUE lines from ~/.config/gcal/.env, .env next to the binary, then ./.env (later wins, all override the shell).
 func loadEnv() {
 	var paths []string
+	if home, err := os.UserHomeDir(); err == nil {
+		paths = append(paths, filepath.Join(home, ".config", "gcal", ".env"))
+	}
 	if exe, err := os.Executable(); err == nil {
 		if exe, err = filepath.EvalSymlinks(exe); err == nil {
 			paths = append(paths, filepath.Join(filepath.Dir(exe), ".env"))
