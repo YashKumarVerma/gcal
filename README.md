@@ -2,13 +2,7 @@
 
 Today's Google Calendar meetings in your terminal, from the calendar's private iCal link. No OAuth, no Google Cloud project, no API keys.
 
-```
-Fri 27 Nov
-  11:00–11:20  Team sync                    (grey: done)
-● 17:30–18:15  Design review  (now, 26m left)
-→ 18:00–18:25  Catchup  (in 11m)
-  19:00–19:50  1:1
-```
+![gcal output: done meetings grey, current green, next yellow](docs/screenshot.svg)
 
 ## Why
 
