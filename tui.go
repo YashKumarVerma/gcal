@@ -10,7 +10,7 @@ import (
 
 // rawMode puts the terminal in raw mode via stty. ok is false when stdin/stdout aren't a terminal.
 func rawMode() (restore func(), ok bool) {
-	if fi, err := os.Stdout.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+	if !isTTY(os.Stdout) {
 		return nil, false
 	}
 	stty := func(args ...string) (string, error) {
@@ -174,6 +174,9 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 		} else {
 			body = render(dayItems(evs, v.day), v.day, now)
 		}
+		if evs == nil && refreshing { // first run: nothing cached yet, don't claim "no meetings"
+			body = bold + v.day.Format("Mon 02 Jan") + reset + "\n" + grey + "loading…" + reset + "\n"
+		}
 		foot := hint + grey
 		if refreshing {
 			foot += "   " + frames[frame%len(frames)] + " refreshing…"
@@ -197,10 +200,11 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 			}
 		case r := <-refreshed:
 			refreshing = false
-			if r.err != nil {
-				status = "refresh failed: " + r.err.Error()
-			} else {
+			if r.evs != nil {
 				evs = r.evs
+			}
+			if r.err != nil {
+				status = red + "refresh failed: " + strings.ReplaceAll(r.err.Error(), "\n", "; ")
 			}
 		case <-tick.C:
 			frame++

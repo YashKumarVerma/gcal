@@ -1,17 +1,17 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,6 +22,7 @@ type event struct {
 	declined            bool
 	recurID             time.Time
 	exdates             []time.Time
+	cal                 int
 }
 
 func param(params, key string) string {
@@ -243,6 +244,7 @@ type item struct {
 	start, end time.Time
 	title      string
 	allDay     bool
+	cal        int
 }
 
 func dayItems(evs []event, day time.Time) []item {
@@ -256,12 +258,19 @@ func dayItems(evs []event, day time.Time) []item {
 		}
 	}
 	var items []item
+	seen := map[string]bool{} // the same meeting on two calendars shows once
 	for _, e := range evs {
 		if e.cancelled || e.declined {
 			continue
 		}
 		for _, s := range occurrences(e, d0, d1, overridden) {
-			items = append(items, item{s.In(time.Local), s.Add(e.end.Sub(e.start)).In(time.Local), e.summary, e.allDay})
+			if k := e.uid + "|" + strconv.FormatInt(s.Unix(), 10); e.uid != "" {
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
+			}
+			items = append(items, item{s.In(time.Local), s.Add(e.end.Sub(e.start)).In(time.Local), e.summary, e.allDay, e.cal})
 		}
 	}
 	sort.Slice(items, func(i, j int) bool {
@@ -273,8 +282,9 @@ func dayItems(evs []event, day time.Time) []item {
 	return items
 }
 
-// loadEnv sets KEY=VALUE lines from ~/.config/gcal/.env, .env next to the binary, then ./.env (later wins, all override the shell).
-func loadEnv() {
+// loadEnv records which file set each key. It sets KEY=VALUE lines from ~/.config/gcal/.env, .env next to the binary, then ./.env (later wins, all override the shell).
+func loadEnv() (src map[string]string) {
+	src = map[string]string{}
 	var paths []string
 	if home, err := os.UserHomeDir(); err == nil {
 		paths = append(paths, filepath.Join(home, ".config", "gcal", ".env"))
@@ -294,71 +304,102 @@ func loadEnv() {
 			line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
 			if k, v, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(k, "#") {
 				os.Setenv(strings.TrimSpace(k), strings.Trim(strings.TrimSpace(v), `"'`))
+				src[strings.TrimSpace(k)] = p
 			}
 		}
 	}
+	return src
 }
 
 func main() {
-	loadEnv()
-	u := os.Getenv("PRIVATE_CAL_LINK")
+	src := loadEnv()
+	spec := os.Getenv("PRIVATE_CAL_LINK")
+	if len(os.Args) > 1 && os.Args[1] == "add" {
+		addCalendar(spec, src["PRIVATE_CAL_LINK"])
+		return
+	}
 	if len(os.Args) > 1 {
-		u = os.Args[1]
+		spec = strings.Join(os.Args[1:], ",")
 	}
-	if u == "" {
-		u = setup()
+	if spec == "" {
+		spec = setup()
 	}
-	if !strings.HasSuffix(u, ".ics") {
-		u = strings.TrimSuffix(u, "/") + "/basic.ics"
+	cacheDir := os.TempDir()
+	if d, err := os.UserCacheDir(); err == nil {
+		cacheDir = d
 	}
-	var me string
-	if p, err := url.Parse(u); err == nil {
-		if parts := strings.Split(p.Path, "/"); len(parts) > 3 {
-			me = parts[3] // /calendar/ical/<email>/private-.../basic.ics
-		}
-	}
-	cache := filepath.Join(os.TempDir(), "cal-cache.ics")
-	if dir, err := os.UserCacheDir(); err == nil {
-		cache = filepath.Join(dir, "cal.ics")
-	}
+	os.MkdirAll(cacheDir, 0o700)
+	cals = calendars(spec, cacheDir)
 	ttl, err := time.ParseDuration(os.Getenv("CAL_TTL"))
 	if err != nil {
 		ttl = 5 * time.Minute
 	}
 
-	var evs []event
-	fresh := false
-	if b, err := os.ReadFile(cache); err == nil {
-		evs = parse(bytes.NewReader(b), me)
-		if fi, err := os.Stat(cache); err == nil {
-			fresh = time.Since(fi.ModTime()) < ttl
+	perCal := make([][]event, len(cals))
+	tag := func(evs []event, i int) []event {
+		for j := range evs {
+			evs[j].cal = i
+		}
+		return evs
+	}
+	merge := func() (all []event) {
+		for _, e := range perCal {
+			all = append(all, e...)
+		}
+		return all
+	}
+	fresh, cached := true, false
+	for i, c := range cals {
+		b, err := os.ReadFile(c.cache)
+		if err != nil {
+			fresh = false
+			continue
+		}
+		cached = true
+		perCal[i] = tag(parse(bytes.NewReader(b), c.me), i)
+		if fi, err := os.Stat(c.cache); err != nil || time.Since(fi.ModTime()) >= ttl {
+			fresh = false
 		}
 	}
+	// refresh fetches every calendar in parallel; a failed one keeps its cached events.
 	refresh := func() ([]event, error) {
-		b, err := fetch(u)
-		if err != nil {
-			return nil, err
+		errs := make([]error, len(cals))
+		var wg sync.WaitGroup
+		for i, c := range cals {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				b, err := fetch(c.url)
+				if err != nil {
+					errs[i] = fmt.Errorf("%s: %w", c.name, err)
+					return
+				}
+				if os.WriteFile(c.cache+".tmp", b, 0o600) == nil {
+					os.Rename(c.cache+".tmp", c.cache)
+				}
+				perCal[i] = tag(parse(bytes.NewReader(b), c.me), i)
+			}()
 		}
-		tmp := cache + ".tmp"
-		if os.WriteFile(tmp, b, 0o600) == nil {
-			os.Rename(tmp, cache)
-		}
-		return parse(bytes.NewReader(b), me), nil
+		wg.Wait()
+		return merge(), errors.Join(errs...)
 	}
 
+	var evs []event
+	if cached {
+		evs = merge()
+	}
 	if restore, ok := rawMode(); ok {
 		interactive(evs, fresh, refresh, restore)
 		return
 	}
-	if evs == nil || !fresh {
+	if !cached || !fresh {
 		e, err := refresh()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "refresh failed (%v)\n", err)
-			if evs == nil {
-				os.Exit(1)
-			}
-		} else {
-			evs = e
+		}
+		evs = e
+		if len(evs) == 0 && err != nil {
+			os.Exit(1)
 		}
 	}
 	now := time.Now()
@@ -411,6 +452,12 @@ func render(items []item, day, now time.Time) string {
 	default:
 		fmt.Fprintf(&sb, "%s%d days ago%s", grey, -n, reset)
 	}
+	if len(cals) > 1 {
+		sb.WriteString("  ")
+		for _, c := range cals {
+			fmt.Fprintf(&sb, " %s▌%s%s%s", c.color, reset+grey, c.name, reset)
+		}
+	}
 	sb.WriteString("\n")
 	if len(items) == 0 {
 		fmt.Fprintf(&sb, "%sno meetings%s\n", grey, reset)
@@ -419,22 +466,26 @@ func render(items []item, day, now time.Time) string {
 	nextShown, nowShown := false, !isToday
 	for _, it := range items {
 		when := it.start.Format("15:04") + "–" + it.end.Format("15:04")
+		bar := ""
+		if len(cals) > 1 {
+			bar = cals[it.cal].color + "▌" + reset + " "
+		}
 		if !nowShown && !it.allDay && it.start.After(now) {
 			nowShown = true
 			fmt.Fprintf(&sb, "%s  ──── now %s ────%s\n", red, now.Format("15:04"), reset)
 		}
 		switch {
 		case it.allDay:
-			fmt.Fprintf(&sb, "  %sall day%s      %s\n", magenta, reset, it.title)
+			fmt.Fprintf(&sb, "  %sall day%s      %s%s\n", magenta, reset, bar, it.title)
 		case !it.end.After(now):
-			fmt.Fprintf(&sb, "%s  %s  %s%s\n", grey, when, it.title, reset)
+			fmt.Fprintf(&sb, "%s  %s  %s%s%s%s\n", grey, when, bar, grey, it.title, reset)
 		case isToday && !it.start.After(now):
-			fmt.Fprintf(&sb, "%s%s● %s%s  %s%s%s  %s%s left%s\n", green, bold, when, reset, bold, it.title, reset, green, mins(it.end.Sub(now)), reset)
+			fmt.Fprintf(&sb, "%s%s● %s%s  %s%s%s%s  %s%s left%s\n", green, bold, when, reset, bar, bold, it.title, reset, green, mins(it.end.Sub(now)), reset)
 		case isToday && !nextShown:
 			nextShown = true
-			fmt.Fprintf(&sb, "%s%s→ %s%s  %s%s%s  %sin %s%s\n", yellow, bold, when, reset, bold, it.title, reset, yellow, mins(it.start.Sub(now)), reset)
+			fmt.Fprintf(&sb, "%s%s→ %s%s  %s%s%s%s  %sin %s%s\n", yellow, bold, when, reset, bar, bold, it.title, reset, yellow, mins(it.start.Sub(now)), reset)
 		default:
-			fmt.Fprintf(&sb, "  %s%s%s  %s\n", cyan, when, reset, it.title)
+			fmt.Fprintf(&sb, "  %s%s%s  %s%s\n", cyan, when, reset, bar, it.title)
 		}
 	}
 	if !nowShown {
@@ -448,39 +499,4 @@ func render(items []item, day, now time.Time) string {
 
 func mins(d time.Duration) string {
 	return strings.TrimSuffix(d.Round(time.Minute).String(), "0s")
-}
-
-// setup asks for the private iCal link on first run and saves it to ~/.config/gcal/.env.
-func setup() string {
-	if fi, err := os.Stdin.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
-		fmt.Fprintln(os.Stderr, "gcal: no link configured. Set PRIVATE_CAL_LINK or run gcal in a terminal to set it up.")
-		os.Exit(1)
-	}
-	fmt.Fprint(os.Stderr, "No calendar link configured.\n\n"+
-		"Get it from Google Calendar → Settings → your calendar →\n"+
-		"Integrate calendar → \"Secret address in iCal format\".\n"+
-		"Treat it like a password: anyone with it can read your calendar.\n\n")
-	in := bufio.NewReader(os.Stdin)
-	for {
-		fmt.Fprint(os.Stderr, "Paste the link: ")
-		line, err := in.ReadString('\n')
-		u := strings.Trim(strings.TrimSpace(line), `"'`)
-		if strings.HasPrefix(u, "https://calendar.google.com/calendar/ical/") && strings.Contains(u, "/private-") {
-			home, herr := os.UserHomeDir()
-			if herr != nil {
-				return u
-			}
-			dir := filepath.Join(home, ".config", "gcal")
-			path := filepath.Join(dir, ".env")
-			if os.MkdirAll(dir, 0o700) == nil && os.WriteFile(path, []byte("PRIVATE_CAL_LINK='"+u+"'\n"), 0o600) == nil {
-				fmt.Fprintf(os.Stderr, "Saved to %s\n\n", path)
-			}
-			return u
-		}
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "\ngcal: no link configured. Set PRIVATE_CAL_LINK or run gcal in a terminal to set it up.")
-			os.Exit(1)
-		}
-		fmt.Fprintln(os.Stderr, "That doesn't look like a private iCal link (https://calendar.google.com/calendar/ical/…/private-…).")
-	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -91,5 +92,52 @@ func TestKeys(t *testing.T) {
 	v.key("q")
 	if !v.quit {
 		t.Fatal("q should quit")
+	}
+}
+
+func TestCalendars(t *testing.T) {
+	cs := calendars("work=https://calendar.google.com/calendar/ical/a%40x.in/private-1, https://calendar.google.com/calendar/ical/b%40y.com/private-2/basic.ics,https://calendar.google.com/calendar/ical/zz%40group.calendar.google.com/private-3", "/c")
+	if len(cs) != 3 || cs[0].name != "work" || cs[1].name != "b" || cs[2].name != "cal3" {
+		t.Fatalf("names: %+v", cs)
+	}
+	if cs[0].me != "a@x.in" || !strings.HasSuffix(cs[0].url, "/private-1/basic.ics") || cs[0].cache == cs[1].cache {
+		t.Fatalf("parsed: %+v", cs[0])
+	}
+}
+
+func TestDedupeAcrossCalendars(t *testing.T) {
+	ist, _ := time.LoadLocation("Asia/Kolkata")
+	time.Local = ist
+	a := parse(strings.NewReader(ics), "")
+	b := parse(strings.NewReader(ics), "")
+	for i := range b {
+		b[i].cal = 1
+	}
+	day := time.Date(2026, 11, 27, 12, 0, 0, 0, ist)
+	if n, m := len(dayItems(a, day)), len(dayItems(append(a, b...), day)); n != m {
+		t.Fatalf("one calendar %d items, same calendar twice %d", n, m)
+	}
+}
+
+func TestSaveSpec(t *testing.T) {
+	p := t.TempDir() + "/sub/.env"
+	os.MkdirAll(t.TempDir(), 0o700)
+	if err := saveSpec(p, "a=1"); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(p, []byte("# keep\nexport PRIVATE_CAL_LINK='a=1'\nCAL_TTL=1m\n"), 0o600)
+	saveSpec(p, "a=1,b=2")
+	got, _ := os.ReadFile(p)
+	if string(got) != "# keep\nPRIVATE_CAL_LINK='a=1,b=2'\nCAL_TTL=1m\n" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestSaveSpecTightensMode(t *testing.T) {
+	p := t.TempDir() + "/.env"
+	os.WriteFile(p, []byte("X=1\n"), 0o644)
+	saveSpec(p, "a=1")
+	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v", fi.Mode().Perm())
 	}
 }
