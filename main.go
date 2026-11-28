@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"io"
@@ -305,8 +306,7 @@ func main() {
 		u = os.Args[1]
 	}
 	if u == "" {
-		fmt.Fprintln(os.Stderr, "usage: gcal <ics-url>  (or set PRIVATE_CAL_LINK)")
-		os.Exit(1)
+		u = setup()
 	}
 	if !strings.HasSuffix(u, ".ics") {
 		u = strings.TrimSuffix(u, "/") + "/basic.ics"
@@ -427,4 +427,39 @@ func render(items []item) string {
 
 func mins(d time.Duration) string {
 	return strings.TrimSuffix(d.Round(time.Minute).String(), "0s")
+}
+
+// setup asks for the private iCal link on first run and saves it to ~/.config/gcal/.env.
+func setup() string {
+	if fi, err := os.Stdin.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+		fmt.Fprintln(os.Stderr, "gcal: no link configured. Set PRIVATE_CAL_LINK or run gcal in a terminal to set it up.")
+		os.Exit(1)
+	}
+	fmt.Fprint(os.Stderr, "No calendar link configured.\n\n"+
+		"Get it from Google Calendar → Settings → your calendar →\n"+
+		"Integrate calendar → \"Secret address in iCal format\".\n"+
+		"Treat it like a password: anyone with it can read your calendar.\n\n")
+	in := bufio.NewReader(os.Stdin)
+	for {
+		fmt.Fprint(os.Stderr, "Paste the link: ")
+		line, err := in.ReadString('\n')
+		u := strings.Trim(strings.TrimSpace(line), `"'`)
+		if strings.HasPrefix(u, "https://calendar.google.com/calendar/ical/") && strings.Contains(u, "/private-") {
+			home, herr := os.UserHomeDir()
+			if herr != nil {
+				return u
+			}
+			dir := filepath.Join(home, ".config", "gcal")
+			path := filepath.Join(dir, ".env")
+			if os.MkdirAll(dir, 0o700) == nil && os.WriteFile(path, []byte("PRIVATE_CAL_LINK='"+u+"'\n"), 0o600) == nil {
+				fmt.Fprintf(os.Stderr, "Saved to %s\n\n", path)
+			}
+			return u
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "\ngcal: no link configured. Set PRIVATE_CAL_LINK or run gcal in a terminal to set it up.")
+			os.Exit(1)
+		}
+		fmt.Fprintln(os.Stderr, "That doesn't look like a private iCal link (https://calendar.google.com/calendar/ical/…/private-…).")
+	}
 }

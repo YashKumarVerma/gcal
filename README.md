@@ -16,12 +16,7 @@ Opening a browser tab to answer "what's next and when" is slow. Workspace admins
    brew install YashKumarVerma/tap/gcal
    ```
    or `go install github.com/YashKumarVerma/gcal@latest`.
-3. Save the link and run:
-   ```
-   mkdir -p ~/.config/gcal && chmod 700 ~/.config/gcal
-   echo "PRIVATE_CAL_LINK='<your link>'" > ~/.config/gcal/.env
-   gcal
-   ```
+3. Run `gcal`. The first run asks for the link and saves it to `~/.config/gcal/.env` (readable only by you).
    A `.env` next to the binary or in the current directory also works, as does exporting `PRIVATE_CAL_LINK`.
 
 The link is a secret. Anyone holding it can read your calendar. Reset it on the same settings page if it leaks.
