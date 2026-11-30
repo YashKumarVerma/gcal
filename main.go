@@ -339,6 +339,10 @@ func main() {
 			args = append(args, a)
 		}
 	}
+	if len(args) > 0 && (args[0] == "help" || args[0] == "-h" || args[0] == "--help") {
+		fmt.Print(usage)
+		return
+	}
 	cmd := ""
 	if len(args) > 0 && (args[0] == "add" || args[0] == "bar") {
 		cmd, args = args[0], args[1:]
@@ -565,3 +569,22 @@ func autoSel(items []item, day, now time.Time) int {
 func mins(d time.Duration) string {
 	return strings.TrimSuffix(d.Round(time.Minute).String(), "0s")
 }
+
+const usage = `gcal: Google Calendar in the terminal and menu bar.
+
+Usage:
+  gcal               today's meetings (interactive in a terminal, plain text when piped)
+  gcal bar           next meeting in the macOS menu bar (runs in the background)
+  gcal add           add another calendar under a name
+  gcal <link>...     use these iCal links instead of the saved ones
+  gcal help          this help
+
+Keys (day view):
+  ↑/↓ select meeting   enter join call   ←/→ day   t today   m month   q quit
+Keys (month view):
+  arrows day/week   [ ] month   enter open day   t today   esc back   q quit
+
+Config (~/.config/gcal/.env or environment):
+  PRIVATE_CAL_LINK   comma-separated links, optionally named: work=https://…,personal=https://…
+  CAL_TTL            cache lifetime before re-downloading (default 5m; CAL_TTL=0s forces refresh)
+`
