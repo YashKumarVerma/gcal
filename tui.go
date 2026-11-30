@@ -31,10 +31,10 @@ func rawMode() (restore func(), ok bool) {
 }
 
 type view struct {
-	day, cursor time.Time // cursor is the month view's selection
-	month, quit bool
-	sel         int  // selected meeting in the day view; -1 picks the current/next one
-	open        bool // enter pressed on a meeting
+	day, cursor        time.Time // cursor is the month view's selection
+	month, quit, abort bool
+	sel                int  // selected meeting in the day view; -1 picks the current/next one
+	open               bool // enter pressed on a meeting
 }
 
 func (v *view) key(k string) {
@@ -58,8 +58,10 @@ func (v *view) key(k string) {
 			v.day, v.sel = midnight(time.Now()), -1
 		case "m":
 			v.month, v.cursor = true, v.day
-		case "q", "\x1b", "\x03":
+		case "q", "\x1b":
 			v.quit = true
+		case "\x03":
+			v.quit, v.abort = true, true
 		}
 		return
 	}
@@ -82,8 +84,10 @@ func (v *view) key(k string) {
 		v.day, v.month, v.sel = v.cursor, false, -1
 	case "\x1b":
 		v.month = false
-	case "q", "\x03":
+	case "q":
 		v.quit = true
+	case "\x03":
+		v.quit, v.abort = true, true
 	}
 }
 
@@ -170,8 +174,9 @@ func interactive(evs []event, fresh bool, refresh func() ([]event, error), resto
 	exit := func() {
 		fmt.Print("\033[?25h\033[?1049l")
 		restore()
-		now := time.Now()
-		fmt.Print(render(dayItems(evs, v.day), v.day, now, -1))
+		if !v.abort {
+			fmt.Print(render(dayItems(evs, v.day), v.day, time.Now(), -1))
+		}
 	}
 	defer func() {
 		if r := recover(); r != nil {
